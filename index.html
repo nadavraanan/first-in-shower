@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>מי מתקלחת קודם?</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;600;700;800&family=Varela+Round&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --d-color: #38BDF8;
+    --a-color: #F472B6;
+    --o-color: #A3E635;
+    --bg: #071929;
+    --card-bg: #0B2236;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow-x: hidden; background: var(--bg); font-family: 'Baloo 2', cursive; color: white; }
+
+  #stars-canvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+
+  .steam { position: fixed; pointer-events: none; z-index: 0; border-radius: 50%; animation: steamRise linear infinite; opacity: 0; }
+  @keyframes steamRise {
+    0%   { opacity: 0; transform: translateY(0) scale(0.5); }
+    20%  { opacity: 0.18; }
+    80%  { opacity: 0.12; }
+    100% { opacity: 0; transform: translateY(-120px) scale(2.5) translateX(30px); }
+  }
+
+  .drop { position: fixed; pointer-events: none; z-index: 0; animation: dropFloat linear infinite; opacity: 0.15; }
+  @keyframes dropFloat {
+    0%   { transform: translateY(-40px); opacity: 0; }
+    10%  { opacity: 0.18; }
+    90%  { opacity: 0.12; }
+    100% { transform: translateY(110vh) rotate(180deg); opacity: 0; }
+  }
+
+  .page {
+    position: relative; z-index: 1;
+    min-height: 100vh;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 2rem 1rem; gap: 1.6rem;
+  }
+
+  .shower-deco { font-size: 3rem; animation: showerWiggle 2s ease-in-out infinite; filter: drop-shadow(0 0 18px #38BDF8cc); }
+  @keyframes showerWiggle {
+    0%,100% { transform: rotate(-8deg) scale(1); }
+    50%      { transform: rotate(8deg) scale(1.08); }
+  }
+
+  .header { text-align: center; }
+  .header h1 {
+    font-size: clamp(2rem, 5.5vw, 3.2rem); font-weight: 800;
+    background: linear-gradient(135deg, #38BDF8, #F472B6, #A3E635, #38BDF8);
+    background-size: 300% 300%;
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    animation: gradientShift 4s ease-in-out infinite;
+    filter: drop-shadow(0 0 22px rgba(56,189,248,0.45));
+    line-height: 1.2;
+  }
+  @keyframes gradientShift { 0%,100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+  .header p { font-family: 'Varela Round', sans-serif; font-size: 1rem; color: rgba(255,255,255,0.4); margin-top: 0.4rem; }
+
+  /* ── Phase label ── */
+  .phase-label {
+    font-family: 'Varela Round', sans-serif;
+    font-size: 0.95rem; letter-spacing: 0.08em;
+    color: rgba(255,255,255,0.35);
+    text-transform: uppercase;
+    min-height: 22px;
+    transition: opacity 0.4s;
+  }
+  .phase-label.active { color: rgba(255,255,255,0.7); }
+
+  /* ── Cards ── */
+  .cards { display: flex; justify-content: center; gap: 1.4rem; flex-wrap: wrap; }
+
+  .card {
+    width: 158px;
+    background: var(--card-bg);
+    border-radius: 28px;
+    padding: 1.6rem 1.1rem 1.3rem;
+    display: flex; flex-direction: column;
+    align-items: center; gap: 10px;
+    border: 2px solid rgba(255,255,255,0.07);
+    position: relative; overflow: visible;
+    transition: transform 0.3s cubic-bezier(.34,1.56,.64,1), box-shadow 0.3s, border-color 0.3s, opacity 0.4s, filter 0.4s;
+    cursor: default;
+  }
+  .card::before {
+    content: ''; position: absolute; inset: 0; border-radius: 26px;
+    background: radial-gradient(circle at 50% 0%, var(--c) 0%, transparent 70%);
+    opacity: 0.06; transition: opacity 0.3s;
+  }
+  .card-d { --c: var(--d-color); }
+  .card-a { --c: var(--a-color); }
+  .card-o { --c: var(--o-color); }
+
+  .avatar {
+    width: 70px; height: 70px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center; font-size: 36px;
+    background: rgba(255,255,255,0.05); border: 2.5px solid rgba(255,255,255,0.1);
+    transition: transform 0.4s cubic-bezier(.34,1.56,.64,1), border-color 0.3s, box-shadow 0.3s;
+    position: relative; z-index: 1;
+  }
+  .name { font-size: 1.3rem; font-weight: 700; color: rgba(255,255,255,0.85); position: relative; z-index: 1; transition: color 0.3s; }
+  .card-sub {
+    font-family: 'Varela Round', sans-serif; font-size: 0.75rem;
+    color: rgba(255,255,255,0.28); position: relative; z-index: 1;
+    min-height: 18px; letter-spacing: 0.05em; transition: color 0.3s;
+  }
+
+  /* Flash */
+  .card.flash { border-color: var(--c); box-shadow: 0 0 0 3px var(--c), 0 0 40px var(--c); transform: scale(1.06) translateY(-4px); }
+  .card.flash .avatar { border-color: var(--c); box-shadow: 0 0 22px var(--c); transform: scale(1.12) rotate(-5deg); }
+  .card.flash::before { opacity: 0.3; }
+
+  /* First place winner */
+  .card.winner-1st {
+    border-color: var(--c);
+    box-shadow: 0 0 0 3px var(--c), 0 0 60px var(--c), 0 0 100px color-mix(in srgb, var(--c) 40%, transparent);
+    transform: scale(1.13) translateY(-12px);
+    animation: winnerPulse 1.6s ease-in-out infinite;
+  }
+  .card.winner-1st::before { opacity: 0.32; }
+  .card.winner-1st .avatar { border-color: var(--c); box-shadow: 0 0 0 4px var(--c), 0 0 28px var(--c); animation: avatarPop 0.6s cubic-bezier(.34,1.56,.64,1) forwards; }
+  .card.winner-1st .name { color: var(--c); }
+  .card.winner-1st .card-sub { color: var(--c); opacity: 0.9; }
+
+  /* Second place winner */
+  .card.winner-2nd {
+    border-color: var(--c);
+    box-shadow: 0 0 0 2px var(--c), 0 0 30px color-mix(in srgb, var(--c) 60%, transparent);
+    transform: scale(1.05) translateY(-5px);
+    animation: secondPulse 2s ease-in-out infinite;
+  }
+  .card.winner-2nd::before { opacity: 0.18; }
+  .card.winner-2nd .avatar { border-color: var(--c); box-shadow: 0 0 14px var(--c); animation: avatarBounce 0.5s cubic-bezier(.34,1.56,.64,1) forwards; }
+  .card.winner-2nd .name { color: var(--c); }
+  .card.winner-2nd .card-sub { color: var(--c); opacity: 0.8; }
+
+  /* Last place */
+  .card.last { opacity: 0.22; filter: grayscale(0.75); transform: scale(0.9); }
+
+  @keyframes winnerPulse {
+    0%,100% { box-shadow: 0 0 0 3px var(--c), 0 0 60px var(--c), 0 0 100px color-mix(in srgb, var(--c) 40%, transparent); }
+    50%      { box-shadow: 0 0 0 5px var(--c), 0 0 85px var(--c), 0 0 130px color-mix(in srgb, var(--c) 50%, transparent); }
+  }
+  @keyframes secondPulse {
+    0%,100% { box-shadow: 0 0 0 2px var(--c), 0 0 30px color-mix(in srgb, var(--c) 60%, transparent); }
+    50%      { box-shadow: 0 0 0 3px var(--c), 0 0 45px color-mix(in srgb, var(--c) 70%, transparent); }
+  }
+  @keyframes avatarPop {
+    0%   { transform: scale(1); }
+    40%  { transform: scale(1.35) rotate(20deg); }
+    70%  { transform: scale(1.1) rotate(-8deg); }
+    100% { transform: scale(1.15) rotate(0deg); }
+  }
+  @keyframes avatarBounce {
+    0%   { transform: scale(1); }
+    50%  { transform: scale(1.2) translateY(-6px); }
+    100% { transform: scale(1.08) translateY(0); }
+  }
+
+  /* Badge above card */
+  .place-badge {
+    position: absolute; top: -36px; left: 50%;
+    transform: translateX(-50%) scale(0) rotate(-10deg);
+    font-size: 26px; z-index: 10;
+    transition: transform 0.5s cubic-bezier(.34,1.56,.64,1);
+    pointer-events: none;
+  }
+  .card.winner-1st .place-badge { transform: translateX(-50%) scale(1) rotate(8deg); }
+  .card.winner-2nd .place-badge { transform: translateX(-50%) scale(1) rotate(-5deg); }
+
+  /* ── Divider between phases ── */
+  .phase-divider {
+    width: 260px; height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(56,189,248,0.3), transparent);
+    margin: 0.2rem 0;
+  }
+
+  /* ── Result panel ── */
+  .result-panel {
+    display: flex; gap: 1.2rem; flex-wrap: wrap; justify-content: center;
+    opacity: 0; transform: translateY(14px);
+    transition: opacity 0.5s ease, transform 0.5s cubic-bezier(.34,1.56,.64,1);
+    min-height: 70px;
+  }
+  .result-panel.show { opacity: 1; transform: translateY(0); }
+
+  .result-chip {
+    display: flex; align-items: center; gap: 10px;
+    background: rgba(255,255,255,0.05);
+    border-radius: 50px; padding: 0.55rem 1.1rem;
+    border: 1.5px solid rgba(255,255,255,0.1);
+  }
+  .result-chip .chip-medal { font-size: 1.5rem; }
+  .result-chip .chip-text { line-height: 1.3; }
+  .result-chip .chip-place { font-size: 0.72rem; font-family: 'Varela Round', sans-serif; color: rgba(255,255,255,0.4); letter-spacing: 0.06em; }
+  .result-chip .chip-name { font-size: 1.15rem; font-weight: 800; }
+
+  /* ── Button ── */
+  .spin-btn {
+    font-family: 'Baloo 2', cursive; font-size: 1.35rem; font-weight: 800;
+    padding: 0.9rem 3rem; border: none; border-radius: 60px;
+    cursor: pointer; overflow: hidden; position: relative;
+    background: linear-gradient(135deg, #38BDF8, #818CF8, #F472B6);
+    background-size: 200% 200%; color: white; letter-spacing: 0.04em;
+    text-shadow: 0 1px 4px rgba(0,0,0,0.3);
+    animation: btnGlow 3s ease-in-out infinite, gradientShift 3s ease-in-out infinite;
+    transition: transform 0.15s;
+  }
+  @keyframes btnGlow {
+    0%,100% { box-shadow: 0 6px 28px rgba(56,189,248,0.45); }
+    50%      { box-shadow: 0 8px 40px rgba(244,114,182,0.55), 0 0 40px rgba(56,189,248,0.25); }
+  }
+  .spin-btn::before {
+    content: ''; position: absolute; inset: 0;
+    background: radial-gradient(circle at var(--mx,50%) var(--my,50%), rgba(255,255,255,0.28) 0%, transparent 60%);
+    opacity: 0; transition: opacity 0.3s;
+  }
+  .spin-btn:hover::before { opacity: 1; }
+  .spin-btn:hover { transform: scale(1.05) translateY(-2px); }
+  .spin-btn:active { transform: scale(0.97); }
+  .spin-btn:disabled { opacity: 0.45; cursor: not-allowed; animation: none; transform: none; box-shadow: 0 4px 14px rgba(0,0,0,0.3); }
+  .btn-icon { display: inline-block; }
+  .spin-btn:hover .btn-icon { animation: showerShake 0.5s ease-in-out; }
+  @keyframes showerShake {
+    0%,100% { transform: rotate(0deg); }
+    25% { transform: rotate(-15deg) scale(1.2); }
+    75% { transform: rotate(15deg) scale(1.2); }
+  }
+
+  .ripple { position: absolute; border-radius: 50%; background: rgba(255,255,255,0.35); animation: rippleOut 0.6s ease-out forwards; pointer-events: none; transform: scale(0); }
+  @keyframes rippleOut { to { transform: scale(4); opacity: 0; } }
+
+  /* Progress */
+  .progress-wrap { width: 220px; height: 6px; border-radius: 3px; background: rgba(255,255,255,0.07); overflow: hidden; }
+  .progress-bar { height: 100%; border-radius: 3px; background: linear-gradient(90deg, #38BDF8, #818CF8, #F472B6); width: 0%; transition: width 0.1s linear; }
+
+  .counter { font-family: 'Varela Round', sans-serif; font-size: 0.82rem; color: rgba(255,255,255,0.2); letter-spacing: 0.08em; }
+
+  /* Confetti */
+  #confetti-container { position: fixed; inset: 0; pointer-events: none; z-index: 100; overflow: hidden; }
+  .cf { position: absolute; border-radius: 3px; top: -20px; animation: cfFall linear forwards; }
+  @keyframes cfFall {
+    0%   { opacity: 1; transform: translateY(0) rotate(0deg) scaleX(1); }
+    80%  { opacity: 1; }
+    100% { opacity: 0; transform: translateY(105vh) rotate(720deg) scaleX(-1); }
+  }
+
+  .sparkle { position: fixed; pointer-events: none; z-index: 99; animation: sparklePop 0.65s ease-out forwards; font-size: 20px; }
+  @keyframes sparklePop {
+    0%   { opacity: 1; transform: scale(0) rotate(0deg); }
+    60%  { opacity: 1; transform: scale(1.4) rotate(180deg); }
+    100% { opacity: 0; transform: scale(0.6) rotate(360deg) translateY(-40px); }
+  }
+
+  .water-drop-anim { position: absolute; font-size: 16px; animation: dropFromCard 1s ease-in forwards; pointer-events: none; z-index: 20; }
+  @keyframes dropFromCard {
+    0%   { opacity: 1; transform: translateY(0) scale(1); }
+    100% { opacity: 0; transform: translateY(60px) scale(0.5); }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="stars-canvas"></canvas>
+<div id="confetti-container"></div>
+
+<div class="page">
+  <div class="shower-deco">🚿</div>
+
+  <div class="header">
+    <h1>🫧 מי מתקלחת קודם?</h1>
+    <p>לחצי על הכפתור ונגריל את סדר המקלחות!</p>
+  </div>
+
+  <div class="cards" id="cards">
+    <div class="card card-d" id="card-0" style="--c: var(--d-color)">
+      <div class="place-badge" id="badge-0">🥇</div>
+      <div class="avatar">👩‍🦱</div>
+      <div class="name">דניאלה</div>
+      <div class="card-sub" id="sub-0"></div>
+    </div>
+    <div class="card card-a" id="card-1" style="--c: var(--a-color)">
+      <div class="place-badge" id="badge-1">🥇</div>
+      <div class="avatar">👧</div>
+      <div class="name">ארבל</div>
+      <div class="card-sub" id="sub-1"></div>
+    </div>
+    <div class="card card-o" id="card-2" style="--c: var(--o-color)">
+      <div class="place-badge" id="badge-2">🥇</div>
+      <div class="avatar">👧</div>
+      <div class="name">עומר</div>
+      <div class="card-sub" id="sub-2"></div>
+    </div>
+  </div>
+
+  <div class="progress-wrap" id="progressWrap" style="display:none">
+    <div class="progress-bar" id="progressBar"></div>
+  </div>
+
+  <div class="phase-label" id="phaseLabel"></div>
+
+  <button class="spin-btn" id="spinBtn" onclick="startSpin(event)">
+    <span class="btn-icon">🚿</span> הגרלה!
+  </button>
+
+  <div class="result-panel" id="resultPanel"></div>
+  <div class="counter" id="counter"></div>
+</div>
+
+<script>
+/* ── Stars ── */
+const canvas = document.getElementById('stars-canvas');
+const ctx = canvas.getContext('2d');
+let W, H, stars = [];
+function resizeCanvas() { W = canvas.width = window.innerWidth; H = canvas.height = window.innerHeight; }
+function initStars() {
+  stars = [];
+  for (let i = 0; i < 160; i++)
+    stars.push({ x: Math.random()*W, y: Math.random()*H, r: Math.random()*1.4+0.3, a: Math.random(), speed: Math.random()*0.006+0.002, twinkle: Math.random()*Math.PI*2 });
+}
+function drawStars() {
+  ctx.clearRect(0,0,W,H);
+  stars.forEach(s => {
+    s.twinkle += s.speed;
+    ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI*2);
+    ctx.fillStyle = `rgba(180,230,255,${s.a*(0.5+0.5*Math.sin(s.twinkle))})`; ctx.fill();
+  });
+  requestAnimationFrame(drawStars);
+}
+window.addEventListener('resize', () => { resizeCanvas(); initStars(); });
+resizeCanvas(); initStars(); requestAnimationFrame(drawStars);
+
+/* ── Steam ── */
+for (let i = 0; i < 14; i++) {
+  const s = document.createElement('div'); s.className = 'steam';
+  const sz = 30 + Math.random()*60;
+  s.style.cssText = `width:${sz}px;height:${sz}px;background:rgba(56,189,248,0.9);left:${Math.random()*100}%;bottom:${Math.random()*30}%;animation-duration:${4+Math.random()*6}s;animation-delay:-${Math.random()*8}s;`;
+  document.body.appendChild(s);
+}
+
+/* ── Water drops ── */
+for (let i = 0; i < 18; i++) {
+  const d = document.createElement('div'); d.className = 'drop';
+  d.textContent = ['💧','🫧','💦'][Math.floor(Math.random()*3)];
+  d.style.cssText = `left:${Math.random()*100}%;animation-duration:${5+Math.random()*10}s;animation-delay:-${Math.random()*12}s;font-size:${1+Math.random()*1.2}rem;`;
+  document.body.appendChild(d);
+}
+
+/* ── Button ── */
+const btn = document.getElementById('spinBtn');
+btn.addEventListener('mousemove', e => {
+  const r = btn.getBoundingClientRect();
+  btn.style.setProperty('--mx', ((e.clientX-r.left)/r.width*100)+'%');
+  btn.style.setProperty('--my', ((e.clientY-r.top)/r.height*100)+'%');
+});
+btn.addEventListener('click', e => {
+  const r = e.currentTarget.getBoundingClientRect();
+  const rip = document.createElement('span'); rip.className = 'ripple';
+  const size = Math.max(r.width, r.height);
+  rip.style.cssText = `width:${size}px;height:${size}px;left:${e.clientX-r.left-size/2}px;top:${e.clientY-r.top-size/2}px`;
+  e.currentTarget.appendChild(rip);
+  setTimeout(() => rip.remove(), 700);
+});
+
+/* ── State ── */
+const names = ['דניאלה', 'ארבל', 'עומר'];
+let spinning = false, spinCount = 0;
+
+/* ── Confetti ── */
+const cfColors = ['#38BDF8','#818CF8','#F472B6','#A3E635','#FCD34D','#6EE7B7','#C4B5FD'];
+function burst(n=80) {
+  const cc = document.getElementById('confetti-container'); cc.innerHTML = '';
+  for (let i = 0; i < n; i++) {
+    const cf = document.createElement('div'); cf.className = 'cf';
+    cf.style.cssText = `left:${5+Math.random()*90}%;background:${cfColors[Math.floor(Math.random()*cfColors.length)]};width:${6+Math.random()*9}px;height:${10+Math.random()*10}px;border-radius:${Math.random()>.5?'50%':'3px'};animation-duration:${1.5+Math.random()*1.8}s;animation-delay:${Math.random()*.7}s;transform:rotate(${Math.random()*360}deg);`;
+    cc.appendChild(cf);
+  }
+  setTimeout(() => cc.innerHTML = '', 4000);
+}
+
+function spawnSparkle(x, y, emoji) {
+  const s = document.createElement('div'); s.className = 'sparkle';
+  s.textContent = emoji; s.style.cssText = `left:${x}px;top:${y}px;`;
+  document.body.appendChild(s); setTimeout(() => s.remove(), 700);
+}
+
+function spawnWaterDrops(card) {
+  for (let i = 0; i < 6; i++) {
+    setTimeout(() => {
+      const d = document.createElement('div'); d.className = 'water-drop-anim';
+      d.textContent = ['💧','🫧','💦'][Math.floor(Math.random()*3)];
+      d.style.cssText = `left:${Math.random()*120-10}px;top:${60+Math.random()*20}px;`;
+      card.appendChild(d); setTimeout(() => d.remove(), 1100);
+    }, i*100);
+  }
+}
+
+/* ── Spin animation for a given pool of candidates → returns winner index ── */
+function runSpin(pool, totalSteps, onDone) {
+  const cards = [0,1,2].map(i => document.getElementById('card-'+i));
+  const pw = document.getElementById('progressWrap');
+  const pb = document.getElementById('progressBar');
+  pw.style.display = 'block'; pb.style.width = '0%';
+
+  const winnerPoolIdx = Math.floor(Math.random() * pool.length);
+  const winner = pool[winnerPoolIdx];
+
+  let step = 0, currentPoolIdx = 0;
+
+  function nextFlash() {
+    cards.forEach(c => c.classList.remove('flash'));
+    const cur = pool[currentPoolIdx];
+    cards[cur].classList.add('flash');
+
+    if (step % 3 === 0) {
+      const r = cards[cur].getBoundingClientRect();
+      spawnSparkle(r.left + r.width/2 + (Math.random()-.5)*60, r.top + r.height/2 + (Math.random()-.5)*40, ['💧','🫧','✨','💦'][Math.floor(Math.random()*4)]);
+    }
+
+    step++;
+    pb.style.width = (step/totalSteps*100) + '%';
+
+    const delay = Math.min(step < totalSteps*.55 ? 110+step*8 : 180+(step-Math.floor(totalSteps*.55))*38, 560);
+
+    if (step < totalSteps) {
+      currentPoolIdx = step < totalSteps - 1
+        ? (currentPoolIdx + 1) % pool.length
+        : winnerPoolIdx;
+      setTimeout(nextFlash, delay);
+    } else {
+      cards.forEach(c => c.classList.remove('flash'));
+      setTimeout(() => {
+        pw.style.display = 'none'; pb.style.width = '0%';
+        onDone(winner);
+      }, 280);
+    }
+  }
+  nextFlash();
+}
+
+/* ── Main entry ── */
+function startSpin(e) {
+  if (spinning) return;
+  spinning = true;
+  spinCount++;
+  document.getElementById('counter').textContent = `הגרלה מספר ${spinCount}`;
+
+  btn.disabled = true;
+  document.getElementById('resultPanel').className = 'result-panel';
+  document.getElementById('resultPanel').innerHTML = '';
+  document.getElementById('phaseLabel').textContent = '';
+  document.getElementById('phaseLabel').className = 'phase-label';
+
+  const cards = [0,1,2].map(i => document.getElementById('card-'+i));
+  const subs  = [0,1,2].map(i => document.getElementById('sub-'+i));
+  cards.forEach((c,i) => {
+    c.classList.remove('winner-1st','winner-2nd','last','flash');
+    subs[i].textContent = '';
+    document.getElementById('badge-'+i).textContent = '🥇';
+  });
+
+  /* Phase 1 – pick first */
+  const phaseLabel = document.getElementById('phaseLabel');
+  phaseLabel.textContent = '🥇 מי ראשונה?';
+  phaseLabel.className = 'phase-label active';
+
+  runSpin([0,1,2], 20 + Math.floor(Math.random()*6), (first) => {
+    cards[first].classList.add('winner-1st');
+    subs[first].textContent = '🚿 ראשונה!';
+    spawnWaterDrops(cards[first]);
+
+    const r = cards[first].getBoundingClientRect();
+    for (let i = 0; i < 8; i++)
+      setTimeout(() => spawnSparkle(r.left+Math.random()*r.width, r.top+Math.random()*r.height, ['🚿','💧','✨','🌟'][Math.floor(Math.random()*4)]), i*70);
+
+    burst(60);
+
+    /* Phase 2 – pick second from remaining */
+    setTimeout(() => {
+      phaseLabel.textContent = '🥈 מי שניה?';
+      const remaining = [0,1,2].filter(i => i !== first);
+      document.getElementById('badge-'+remaining[0]).textContent = '🥈';
+      document.getElementById('badge-'+remaining[1]).textContent = '🥈';
+
+      runSpin(remaining, 16 + Math.floor(Math.random()*5), (second) => {
+        const third = [0,1,2].find(i => i !== first && i !== second);
+
+        cards[second].classList.add('winner-2nd');
+        subs[second].textContent = '🥈 שניה!';
+        document.getElementById('badge-'+second).textContent = '🥈';
+        document.getElementById('badge-'+third).textContent = '🥉';
+
+        cards[third].classList.add('last');
+        subs[third].textContent = '🥉 שלישית';
+
+        const r2 = cards[second].getBoundingClientRect();
+        for (let i = 0; i < 6; i++)
+          setTimeout(() => spawnSparkle(r2.left+Math.random()*r2.width, r2.top+Math.random()*r2.height, ['💦','🫧','⭐'][Math.floor(Math.random()*3)]), i*80);
+
+        burst(40);
+
+        /* Show result chips */
+        setTimeout(() => {
+          phaseLabel.className = 'phase-label';
+          phaseLabel.textContent = '';
+
+          const panel = document.getElementById('resultPanel');
+          const chipColors = ['var(--d-color)','var(--a-color)','var(--o-color)'];
+          [[first,'🥇','ראשונה'],[second,'🥈','שניה'],[third,'🥉','שלישית']].forEach(([idx, medal, place]) => {
+            const chip = document.createElement('div');
+            chip.className = 'result-chip';
+            chip.style.borderColor = chipColors[idx];
+            chip.innerHTML = `<span class="chip-medal">${medal}</span><div class="chip-text"><div class="chip-place">${place}</div><div class="chip-name" style="color:${chipColors[idx]}">${names[idx]}</div></div>`;
+            panel.appendChild(chip);
+          });
+          panel.className = 'result-panel show';
+
+          spinning = false;
+          btn.disabled = false;
+        }, 600);
+      });
+    }, 900);
+  });
+}
+</script>
+</body>
+</html>
